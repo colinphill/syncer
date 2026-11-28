@@ -120,7 +120,9 @@ internal static class Planner
         foreach (var change in plan.Directories) AddChange(change);
         foreach (var change in plan.Files) AddChange(change);
         foreach (var change in plan.Deletions) AddChange(change);
-        foreach (var change in plan.Timestamps) AddChange(change);
+        // Timestamp records are deliberately not preconditions: record_times re-checks each file's
+        // type and size before recording anything, and validating every unchanged file one at a time
+        // over Android shared storage made saved-plan applies take many minutes.
         return values.Values.ToArray();
     }
 

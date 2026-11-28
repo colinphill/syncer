@@ -235,7 +235,7 @@ public sealed class CoreTests
         Assert.AreEqual("exact.flac", exact.Timestamps.Single().Path); Assert.AreEqual("off.flac", exact.Files.Single().Path);
 
         var preconditions = Planner.BuildPreconditions(plan, destination);
-        Assert.IsTrue(preconditions.Any(value => value.Path == "untracked-same.flac" && value.Exists && value.Entry == destination["untracked-same.flac"]));
+        Assert.IsFalse(preconditions.Any(value => value.Path == "untracked-same.flac"));
     }
 
     [TestMethod]

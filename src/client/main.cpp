@@ -479,7 +479,9 @@ std::vector<DestinationPrecondition> build_preconditions(const SyncPlan& plan,
     for (const auto& change : plan.directories) add_change(change);
     for (const auto& change : plan.files) add_change(change);
     for (const auto& change : plan.deletions) add_change(change);
-    for (const auto& change : plan.timestamps) add_change(change);
+    // Timestamp records are deliberately not preconditions: record_times re-checks each file's
+    // type and size before recording anything, and validating every unchanged file one at a time
+    // over Android shared storage made saved-plan applies take many minutes.
     std::vector<DestinationPrecondition> result;
     result.reserve(values.size());
     for (auto& [path, value] : values) result.push_back(std::move(value));

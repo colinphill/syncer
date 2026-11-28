@@ -66,7 +66,8 @@ single `manifest_entry` is also accepted), followed by `manifest_end`, all with 
 The server first checks that every entry names an existing regular file of the stated size (otherwise
 it fails with exit category 6 and records nothing), then stores each time in the timestamp catalog.
 The destination files' own modification times are left unchanged. Large collections are split across multiple
-requests.
+requests. Because of that check, saved plans do not list timestamp records among their `validate_plan`
+preconditions.
 
 ## Required sequences
 

@@ -416,6 +416,9 @@ void Server::validate_plan(ByteReader& reader) {
     const auto count = reader.u32();
     if (count > 1000000U)
         throw Error(ExitCode::safety, "saved plan has too many destination preconditions");
+    // Preconditions list every affected path's parents too, so inspect each parent once per batch
+    // instead of re-walking it for every child (each call is slow on Android shared storage).
+    std::unordered_set<std::string> checked_parents;
     for (std::uint32_t index = 0; index < count; ++index) {
         const auto relative = reader.string();
         const bool expected_exists = reader.u8() != 0;
@@ -429,7 +432,7 @@ void Server::validate_plan(ByteReader& reader) {
             relative.starts_with(std::string(kReservedDirectory) + "/"))
             throw Error(ExitCode::safety, "saved plan has an invalid destination path");
 
-        const auto path = destination_path(relative, false);
+        const auto path = destination_path(relative, false, &checked_parents);
         std::error_code error;
         const auto status = fs::symlink_status(path, error);
         if (error && error != std::errc::no_such_file_or_directory)
