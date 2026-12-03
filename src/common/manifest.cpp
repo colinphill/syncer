@@ -1,9 +1,6 @@
 #include "syncer/manifest.hpp"
 
-#include "syncer/error.hpp"
-
 #include <algorithm>
-#include <cctype>
 #include <string>
 
 namespace syncer {
@@ -89,41 +86,6 @@ bool valid_relative_path(std::string_view path) {
         start = end + 1;
     }
     return true;
-}
-
-std::optional<RemovableStorageAlias> parse_removable_storage_alias(std::string_view path) {
-    if (path.empty() || path.front() != '[') return std::nullopt;
-    constexpr std::string_view usage =
-        "start the Android destination with [sdcard] or [sdcardN] followed by a folder, such as [sdcard]/Music";
-    const auto close = path.find(']');
-    constexpr std::string_view keyword = "sdcard";
-    if (close == path.npos || close < 1 + keyword.size())
-        throw Error(ExitCode::safety, std::string(usage));
-    const auto token = path.substr(1, close - 1);
-    for (std::size_t index = 0; index < keyword.size(); ++index)
-        if (std::tolower(static_cast<unsigned char>(token[index])) != keyword[index])
-            throw Error(ExitCode::safety, std::string(usage));
-    RemovableStorageAlias alias;
-    const auto digits = token.substr(keyword.size());
-    if (!digits.empty()) {
-        if (digits.front() == '0' || digits.size() > 2 ||
-            !std::all_of(digits.begin(), digits.end(), [](unsigned char c) { return std::isdigit(c) != 0; }))
-            throw Error(ExitCode::safety, std::string(usage));
-        for (const auto digit : digits) alias.card = alias.card * 10 + static_cast<std::size_t>(digit - '0');
-    }
-    auto rest = path.substr(close + 1);
-    if (!rest.empty() && rest.front() != '/') throw Error(ExitCode::safety, std::string(usage));
-    while (!rest.empty() && rest.front() == '/') rest.remove_prefix(1);
-    while (!rest.empty() && rest.back() == '/') rest.remove_suffix(1);
-    if (rest.empty())
-        throw Error(ExitCode::safety,
-                    "add a folder after " + std::string(path.substr(0, close + 1)) +
-                    "; the SD card root itself cannot be a destination");
-    if (!valid_relative_path(rest))
-        throw Error(ExitCode::safety, "the folder after " + std::string(path.substr(0, close + 1)) +
-                                          " must not contain empty, '.', or '..' components");
-    alias.relative = std::string(rest);
-    return alias;
 }
 
 std::size_t path_depth(std::string_view path) {

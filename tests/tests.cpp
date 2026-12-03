@@ -3,6 +3,7 @@
 #include "syncer/glob.hpp"
 #include "syncer/manifest.hpp"
 #include "syncer/protocol.hpp"
+#include "syncer/storage_alias.hpp"
 
 #include "scanner.hpp"
 #include "process.hpp"
@@ -303,6 +304,26 @@ void test_removable_storage_alias() {
                                 "[sdcard", "[sdcard]a", "[sdcard]/../other", "[sdcard]/a/./b",
                                 "[sdcard]/a//b", "[sdcard]/a\\b"})
         CHECK(throws_syncer_error([&] { (void)parse_removable_storage_alias(invalid); }));
+
+    // Folder names after the token match case-insensitively and resolve to the on-card spelling.
+    using syncer::resolve_removable_storage_folder;
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto card = std::filesystem::temp_directory_path() / ("syncer-card-" + std::to_string(unique));
+    std::filesystem::remove_all(card);
+    std::filesystem::create_directories(card / "Music" / "Phone Mix");
+    { std::ofstream(card / "Music" / "Song.flac", std::ios::binary) << "x"; }
+    const auto relative_to_card = [&](const std::filesystem::path& value) {
+        return value.lexically_relative(card).generic_string();
+    };
+    CHECK(relative_to_card(resolve_removable_storage_folder(card, "music")) == "Music");
+    CHECK(relative_to_card(resolve_removable_storage_folder(card, "MUSIC/phone mix")) == "Music/Phone Mix");
+    CHECK(relative_to_card(resolve_removable_storage_folder(card, "Music/Phone Mix")) == "Music/Phone Mix");
+    // Missing components (for init) are kept as typed after the last matched folder.
+    CHECK(relative_to_card(resolve_removable_storage_folder(card, "music/New/Sub")) == "Music/New/Sub");
+    CHECK(relative_to_card(resolve_removable_storage_folder(card, "Other/x")) == "Other/x");
+    // A file in the middle of the path is matched but not descended into; later checks reject it.
+    CHECK(relative_to_card(resolve_removable_storage_folder(card, "music/SONG.flac/x")) == "Music/Song.flac/x");
+    std::filesystem::remove_all(card);
 }
 
 void test_protocol() {

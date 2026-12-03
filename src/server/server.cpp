@@ -1,6 +1,7 @@
 #include "server.hpp"
 
 #include "syncer/error.hpp"
+#include "syncer/storage_alias.hpp"
 #include "syncer/version.hpp"
 
 #include <boost/asio/io_context.hpp>
@@ -335,7 +336,8 @@ fs::path Server::validate_root(std::string_view requested, bool allow_missing) c
         if (alias->card > removable.size())
             throw Error(ExitCode::safety, "[sdcard" + std::to_string(alias->card) + "] is not mounted; found " +
                         std::to_string(removable.size()) + " removable storage volume(s)");
-        raw = removable[alias->card == 0 ? 0 : alias->card - 1] / alias->relative;
+        // Only [sdcard] paths match folder names case-insensitively; absolute paths are used as typed.
+        raw = resolve_removable_storage_folder(removable[alias->card == 0 ? 0 : alias->card - 1], alias->relative);
     } else if (!raw.is_absolute()) {
         // The former "music" alias (search removable volumes for a music folder) was removed:
         // destinations are always explicit.

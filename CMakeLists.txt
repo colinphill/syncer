@@ -29,7 +29,8 @@ add_library(syncer_core STATIC
     src/common/blake3.cpp
     src/common/glob.cpp
     src/common/manifest.cpp
-    src/common/protocol.cpp)
+    src/common/protocol.cpp
+    src/common/storage_alias.cpp)
 target_include_directories(syncer_core PUBLIC include)
 target_link_libraries(syncer_core PUBLIC Boost::headers Boost::asio Boost::uuid)
 target_compile_definitions(syncer_core PUBLIC
