@@ -283,6 +283,28 @@ void test_untracked_destination_times() {
     CHECK(!exact.files.empty() && exact.files[0].entry.path == "off.flac");
 }
 
+void test_removable_storage_alias() {
+    using syncer::parse_removable_storage_alias;
+    CHECK(!parse_removable_storage_alias("/sdcard/Music"));
+    CHECK(!parse_removable_storage_alias("music"));
+    CHECK(!parse_removable_storage_alias(""));
+
+    const auto only = parse_removable_storage_alias("[sdcard]/folder2");
+    CHECK(only && only->card == 0 && only->relative == "folder2");
+    const auto nested = parse_removable_storage_alias("[SDCard]/Music/Phone/");
+    CHECK(nested && nested->card == 0 && nested->relative == "Music/Phone");
+    const auto first = parse_removable_storage_alias("[sdcard1]/Music");
+    CHECK(first && first->card == 1 && first->relative == "Music");
+    const auto twelfth = parse_removable_storage_alias("[sdcard12]/a b/c");
+    CHECK(twelfth && twelfth->card == 12 && twelfth->relative == "a b/c");
+
+    for (const auto* invalid : {"[sdcard]", "[sdcard]/", "[sdcard1]", "[sdcard0]/a", "[sdcard01]/a",
+                                "[sdcard100]/a", "[sdcard-1]/a", "[sdcardx]/a", "[sd]/a", "[usb]/a",
+                                "[sdcard", "[sdcard]a", "[sdcard]/../other", "[sdcard]/a/./b",
+                                "[sdcard]/a//b", "[sdcard]/a\\b"})
+        CHECK(throws_syncer_error([&] { (void)parse_removable_storage_alias(invalid); }));
+}
+
 void test_protocol() {
     const auto vectors = protocol_vectors();
     syncer::ManifestEntry original{"folder/file.bin", syncer::EntryType::file, 0x100000002ULL, -123};
@@ -432,7 +454,7 @@ void test_processes() {
 int main() {
     try {
         test_blake3(); test_globs(); test_adb_device_enumeration(); test_paths_and_plan();
-        test_untracked_destination_times(); test_protocol();
+        test_untracked_destination_times(); test_removable_storage_alias(); test_protocol();
         test_source_scan();
 #ifndef _WIN32
         test_processes();

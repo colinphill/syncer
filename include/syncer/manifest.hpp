@@ -2,8 +2,11 @@
 
 #include "syncer/glob.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -67,5 +70,14 @@ struct DestinationPrecondition {
                                  const PathSet& untracked_destination_times = {});
 [[nodiscard]] bool valid_relative_path(std::string_view path);
 [[nodiscard]] std::size_t path_depth(std::string_view path);
+
+// A device path that starts with "[sdcard]" or "[sdcardN]" (N >= 1, case-insensitive), followed by
+// a folder below that removable volume. The server substitutes the volume's mount point.
+struct RemovableStorageAlias {
+    std::size_t card{};    // 1-based card number (1-99); 0 for "[sdcard]", which requires exactly one card
+    std::string relative;  // folder below the card root, already validated as a relative path
+};
+// Returns nullopt when the path does not start with '['. Throws Error(safety) for a malformed alias.
+[[nodiscard]] std::optional<RemovableStorageAlias> parse_removable_storage_alias(std::string_view path);
 
 }

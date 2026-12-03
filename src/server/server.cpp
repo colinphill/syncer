@@ -324,29 +324,23 @@ fs::path Server::validate_root(std::string_view requested, bool allow_missing) c
     std::error_code error;
     const auto removable = removable_storage_roots(internal);
     fs::path raw(requested);
-    if (!raw.is_absolute()) {
-        if (raw.has_parent_path() || !ascii_iequals(raw.generic_string(), "music"))
-            throw Error(ExitCode::safety, "Android destination must be absolute or the music alias");
-        std::optional<fs::path> match;
-        for (const auto& volume : removable) {
-            fs::directory_iterator entries(volume, error), end;
-            if (error) throw Error(ExitCode::safety, "cannot inspect removable SD card contents");
-            for (; entries != end; entries.increment(error)) {
-                if (error) throw Error(ExitCode::safety, "cannot inspect removable SD card contents");
-                const auto name = entries->path().filename().generic_string();
-                if (!ascii_iequals(name, "music")) continue;
-                const auto status = entries->status(error);
-                if (error || !fs::is_directory(status))
-                    throw Error(ExitCode::safety, "the case-insensitive music entry on the removable SD card is not a folder");
-                if (match) throw Error(ExitCode::safety, "multiple case-insensitive music folders exist on removable storage");
-                match = entries->path();
-            }
-        }
-        if (match) raw = *match;
-        else if (removable.empty()) throw Error(ExitCode::safety, "no mounted removable SD card was found");
-        else if (allow_missing && removable.size() == 1) raw = removable.front() / "Music";
-        else if (allow_missing) throw Error(ExitCode::safety, "multiple removable storage volumes exist; use an absolute DEVICE_PATH");
-        else throw Error(ExitCode::safety, "the removable SD card has no music folder");
+    if (const auto alias = parse_removable_storage_alias(requested)) {
+        // Cards are numbered in volume-ID order (/storage/<volume-id>), which stays stable while the
+        // same cards are inserted; it does not follow the physical slot.
+        if (removable.empty()) throw Error(ExitCode::safety, "no mounted removable SD card was found");
+        if (alias->card == 0 && removable.size() != 1)
+            throw Error(ExitCode::safety, std::to_string(removable.size()) +
+                        " removable storage volumes are mounted; use [sdcard1] to [sdcard" +
+                        std::to_string(removable.size()) + "] to choose one");
+        if (alias->card > removable.size())
+            throw Error(ExitCode::safety, "[sdcard" + std::to_string(alias->card) + "] is not mounted; found " +
+                        std::to_string(removable.size()) + " removable storage volume(s)");
+        raw = removable[alias->card == 0 ? 0 : alias->card - 1] / alias->relative;
+    } else if (!raw.is_absolute()) {
+        // The former "music" alias (search removable volumes for a music folder) was removed:
+        // destinations are always explicit.
+        throw Error(ExitCode::safety,
+                    "Android destination must be an absolute path or start with [sdcard], such as [sdcard]/Music");
     }
     auto candidate = allow_missing ? fs::weakly_canonical(raw, error) : fs::canonical(raw, error);
     if (error) throw Error(ExitCode::safety, "cannot resolve Android destination");

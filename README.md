@@ -101,10 +101,10 @@ syncer apply --plan sync-plan.json
 syncer restore --recovery RECOVERY_ID /sdcard/MyMirror
 syncer push --exclude "**/*.tmp" C:\work\assets /sdcard/MyMirror
 syncer push --mtime-tolerance 0 C:\work\assets /sdcard/MyMirror
-syncer push --direct C:\Music music
+syncer push --direct C:\Music "[sdcard]/Music"
 syncer devices --json
-syncer init music
-syncer push C:\Music music
+syncer init "[sdcard]/Music"
+syncer push C:\Music "[sdcard2]/Music"
 ```
 
 `--save-plan` persists the complete ordered action list, exact source-file identities, selected
@@ -126,7 +126,9 @@ The client interrupts its active protocol operation, waits for the Android serve
 destination lock, removes the ADB forward, and exits with code 7. Closing stdin alone does not
 cancel an operation.
 
-As a convenience, `music` may be used instead of an absolute `DEVICE_PATH`. It searches mounted removable storage volumes under `/storage/<volume-id>` for a top-level folder named `music`, case-insensitively; it never selects internal emulated storage. `init music` creates `Music` when exactly one removable volume is mounted and no matching folder exists. Multiple removable volumes require an absolute path, and other relative device paths are rejected.
+`DEVICE_PATH` must be an absolute path or start with `[sdcard]`; other relative device paths are rejected. (The former `music` alias, which searched removable volumes for a music folder, has been removed: destinations are always explicit.)
+
+To name a folder on an SD card without knowing its volume ID, start `DEVICE_PATH` with `[sdcard]`: `[sdcard]/folder2` resolves to `/storage/<volume-id>/folder2` on the only mounted removable volume. When several removable volumes are mounted, `[sdcard]` is rejected; use `[sdcard1]`, `[sdcard2]`, and so on (up to `[sdcard99]`). Volumes are numbered in volume-ID order, which stays the same while the same cards are inserted but does not follow the physical slot. The token is case-insensitive, must be followed by a folder (the card root itself is not a destination), and `.`, `..`, and empty components are rejected. Quote the path in shells that treat brackets as glob patterns.
 
 ADB is found from `--adb`, `ANDROID_HOME`/`ANDROID_SDK_ROOT`, Android Studio's default SDK directory for the host platform, or `PATH`. If multiple devices are ready, select one with `--serial` or `ANDROID_SERIAL`.
 
